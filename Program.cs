@@ -8,9 +8,23 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
-        ApplicationConfiguration.Initialize();
-        using var tray = new ToolboxTray();
-        Application.Run(tray);
+        using var instance = new Mutex(true, @"Local\Pintofbeer.WindowsToolbox", out var firstInstance);
+        if (!firstInstance)
+            return;
+
+        try
+        {
+            ApplicationConfiguration.Initialize();
+            using var iconStream = typeof(Program).Assembly.GetManifestResourceStream("Toolbox.ico")
+                ?? throw new InvalidOperationException("The toolbox icon resource is missing.");
+            using var trayIcon = new Icon(iconStream);
+            using var tray = new ToolboxTray(trayIcon);
+            Application.Run(tray);
+        }
+        finally
+        {
+            instance.ReleaseMutex();
+        }
     }
 }
 
@@ -30,7 +44,7 @@ internal sealed class ToolboxTray : ApplicationContext
     private readonly ContextMenuStrip menu = new();
     private readonly NotifyIcon icon;
 
-    public ToolboxTray()
+    public ToolboxTray(Icon trayIcon)
     {
         foreach (var repair in Repairs)
         {
@@ -42,7 +56,7 @@ internal sealed class ToolboxTray : ApplicationContext
 
         icon = new NotifyIcon
         {
-            Icon = SystemIcons.Application,
+            Icon = trayIcon,
             Text = "Windows Toolbox",
             ContextMenuStrip = menu,
             Visible = true

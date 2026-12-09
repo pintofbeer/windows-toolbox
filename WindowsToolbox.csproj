@@ -5,6 +5,10 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <ApplicationIcon>Assets\Toolbox.ico</ApplicationIcon>
     <AssemblyName>WindowsToolbox</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\Toolbox.ico" LogicalName="Toolbox.ico" />
+  </ItemGroup>
 </Project>

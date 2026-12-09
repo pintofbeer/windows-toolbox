@@ -1,6 +1,6 @@
 # Windows Toolbox
 
-Windows Toolbox lives in the Windows notification area. Right-click its icon to run a repair or exit. If you don't see it, check the hidden icons arrow next to the clock.
+Windows Toolbox lives in the Windows notification area. Right-click its icon to run a repair or exit. If you don't see it, check the hidden icons arrow next to the clock. Launching Windows Toolbox again while it is running keeps the existing tray icon.
 
 ## Restart the speaker amplifier
 
