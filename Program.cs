@@ -28,28 +28,20 @@ internal static class Program
     }
 }
 
-internal sealed record RepairAction(string Label, string Executable, string Arguments, string SuccessMessage);
-
 internal sealed class ToolboxTray : ApplicationContext
 {
-    private static readonly RepairAction[] Repairs =
-    [
-        new(
-            "Restart speaker amplifier",
-            "pnputil.exe",
-            @"/restart-device ""ACPI\CSC3551\1""",
-            "Reset command finished. Resume playback to check the sound.")
-    ];
-
     private readonly ContextMenuStrip menu = new();
     private readonly NotifyIcon icon;
 
     public ToolboxTray(Icon trayIcon)
     {
-        foreach (var repair in Repairs)
-        {
-            menu.Items.Add(repair.Label, null, async (_, _) => await RunRepairAsync(repair));
-        }
+        var amplifiers = new ToolStripMenuItem("Restart speaker amplifiers");
+        // A placeholder lets WinForms open the submenu before its first refresh.
+        amplifiers.DropDownItems.Add("Looking for speaker amplifiers…");
+        amplifiers.DropDownOpening += (_, _) => PopulateAmplifiers(amplifiers);
+        menu.Items.Add(amplifiers);
+        menu.Items.Add("Restart audio services", null, async (_, _) => await RunRepairAsync(
+            "Restart audio services", AudioRepairs.RestartServices, "Windows audio services restarted."));
 
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Settings…", null, (_, _) => OpenSettings());
@@ -62,6 +54,47 @@ internal sealed class ToolboxTray : ApplicationContext
             ContextMenuStrip = menu,
             Visible = true
         };
+    }
+
+    private void PopulateAmplifiers(ToolStripMenuItem menuItem)
+    {
+        while (menuItem.DropDownItems.Count > 0)
+            menuItem.DropDownItems[0].Dispose();
+
+        SpeakerAmplifier[] devices;
+        try
+        {
+            devices = SpeakerAmplifiers.Find();
+        }
+        catch (InvalidOperationException ex)
+        {
+            menuItem.DropDownItems.Add("Could not discover speaker amplifiers", null,
+                (_, _) => ShowMessage(ex.Message, MessageBoxIcon.Error));
+            return;
+        }
+
+        if (devices.Length == 0)
+        {
+            menuItem.DropDownItems.Add("No speaker amplifiers found").Enabled = false;
+            return;
+        }
+
+        foreach (var device in devices)
+        {
+            var sameName = devices.Count(other => string.Equals(other.Name, device.Name, StringComparison.OrdinalIgnoreCase));
+            var label = sameName > 1 ? $"{device.Name} ({device.InstanceId})" : device.Name;
+            menuItem.DropDownItems.Add(label, null, async (_, _) => await RunRepairAsync(
+                "Restart speaker amplifier", AudioRepairs.RestartAmplifiers([device]),
+                "Device restart command finished. Resume playback to check the sound."));
+        }
+
+        if (devices.Length > 1)
+        {
+            menuItem.DropDownItems.Add(new ToolStripSeparator());
+            menuItem.DropDownItems.Add("Restart all speaker amplifiers", null, async (_, _) => await RunRepairAsync(
+                "Restart all speaker amplifiers", AudioRepairs.RestartAmplifiers(devices),
+                "Device restart commands finished. Resume playback to check the sound."));
+        }
     }
 
     private void OpenSettings()
@@ -77,7 +110,7 @@ internal sealed class ToolboxTray : ApplicationContext
         }
     }
 
-    private async Task RunRepairAsync(RepairAction repair)
+    private async Task RunRepairAsync(string label, string script, string completionMessage)
     {
         // Keep the tray open and prevent another repair while an elevated command is in progress.
         foreach (ToolStripItem item in menu.Items)
@@ -87,8 +120,9 @@ internal sealed class ToolboxTray : ApplicationContext
         {
             using var process = Process.Start(new ProcessStartInfo
             {
-                FileName = Path.Combine(Environment.SystemDirectory, repair.Executable),
-                Arguments = repair.Arguments,
+                FileName = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+                Arguments = "-NoProfile -NonInteractive -EncodedCommand " +
+                    Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script)),
                 UseShellExecute = true,
                 Verb = "runas",
                 WindowStyle = ProcessWindowStyle.Hidden
@@ -99,13 +133,13 @@ internal sealed class ToolboxTray : ApplicationContext
             switch (process.ExitCode)
             {
                 case 0:
-                    icon.ShowBalloonTip(5000, "Windows Toolbox", repair.SuccessMessage, ToolTipIcon.Info);
+                    icon.ShowBalloonTip(5000, "Windows Toolbox", completionMessage, ToolTipIcon.Info);
                     break;
                 case 3010:
-                    ShowMessage("Windows reported that a reboot is required to finish restarting the device.", MessageBoxIcon.Warning);
+                    ShowMessage("Windows reported that a reboot is required to finish restarting an audio device.", MessageBoxIcon.Warning);
                     break;
                 default:
-                    ShowMessage($"Windows reported error {process.ExitCode} while running “{repair.Label}”.", MessageBoxIcon.Error);
+                    ShowMessage($"Windows reported error {process.ExitCode} while running “{label}”.", MessageBoxIcon.Error);
                     break;
             }
         }
@@ -115,7 +149,7 @@ internal sealed class ToolboxTray : ApplicationContext
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         {
-            ShowMessage($"Could not run “{repair.Label}”.\n\n{ex.Message}", MessageBoxIcon.Error);
+            ShowMessage($"Could not run “{label}”.\n\n{ex.Message}", MessageBoxIcon.Error);
         }
         finally
         {
