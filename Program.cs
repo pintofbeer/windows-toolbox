@@ -52,6 +52,7 @@ internal sealed class ToolboxTray : ApplicationContext
         }
 
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Settings…", null, (_, _) => OpenSettings());
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
 
         icon = new NotifyIcon
@@ -61,6 +62,19 @@ internal sealed class ToolboxTray : ApplicationContext
             ContextMenuStrip = menu,
             Visible = true
         };
+    }
+
+    private void OpenSettings()
+    {
+        try
+        {
+            using var settings = new SettingsWindow(icon.Icon!);
+            settings.ShowDialog();
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+        {
+            ShowMessage($"Could not read your startup setting.\n\n{ex.Message}", MessageBoxIcon.Error);
+        }
     }
 
     private async Task RunRepairAsync(RepairAction repair)

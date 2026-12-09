@@ -2,6 +2,12 @@
 
 Windows Toolbox lives in the Windows notification area. Right-click its icon to run a repair or exit. If you don't see it, check the hidden icons arrow next to the clock. Launching Windows Toolbox again while it is running keeps the existing tray icon.
 
+## Launch at sign-in
+
+Right-click the tray icon and choose **Settings…**. Check **Launch Windows Toolbox when I sign in** and select **Save**. The option is off by default and applies to your Windows account. Clear the checkbox and save to turn it off.
+
+Keep the executable where you want it to live before enabling this option. If you move it or switch to a new copy, open Settings in that copy and save again to update the startup path.
+
 ## Restart the speaker amplifier
 
 Choose **Restart speaker amplifier** and approve the Windows administrator prompt. The action runs `pnputil /restart-device "ACPI\CSC3551\1"`, the recovery confirmed on this Dell XPS 15 9530. Playback may briefly stop. Replay the same clip to check whether the bass returns.
